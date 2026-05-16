@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ECTS Notenrechner Pro</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        h1, h2 { color: #333; text-align: center; }
+
+        /* NEU: Stammdaten-Bereich */
+        .profile-section { background: #f8f9fa; border: 1px solid #dee2e6; padding: 15px; border-radius: 6px; margin-bottom: 20px; display: flex; gap: 15px; flex-wrap: wrap; align-items: center; }
+        .profile-section h3 { margin: 0 0 10px 0; width: 100%; color: #495057; font-size: 1.1em; }
+        .profile-group { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 180px; }
+        .profile-group label { font-size: 0.85em; color: #6c757d; font-weight: bold; }
+
+        /* Dashboard-Statistiken */
+        .stats { display: flex; justify-content: space-around; background: #007bff; color: white; padding: 15px; border-radius: 5px; margin-bottom: 20px; align-items: center; }
+        .stats div { text-align: center; font-size: 1.2em; font-weight: bold; }
+
+        .target-input-container { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+        .target-input-container input { width: 70px; padding: 5px; text-align: center; font-size: 1em; border: none; border-radius: 4px; font-weight: bold; color: #007bff; }
+
+        /* Fortschrittsbalken Styling */
+        .progress-container { background: #e9ecef; border-radius: 20px; margin: 20px 0 25px 0; padding: 3px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.1); }
+        .progress-bar { background: linear-gradient(90deg, #28a745, #218838); height: 22px; border-radius: 20px; width: 0%; transition: width 0.6s ease-in-out; text-align: center; color: white; font-size: 0.9em; font-weight: bold; line-height: 22px; }
+
+        /* Formular-Layout */
+        form { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; background: #f8f9fa; padding: 15px; border-radius: 6px; border: 1px solid #dee2e6; }
+        input, select { padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 1em; }
+
+        /* Checkbox Styling */
+        .form-group-checkbox { display: flex; align-items: center; gap: 6px; font-size: 0.95em; color: #495057; cursor: pointer; user-select: none; margin-left: 5px; }
+        .form-group-checkbox input { cursor: pointer; width: 16px; height: 16px; }
+
+        button { padding: 10px 20px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 1em; }
+        button:hover { background: #218838; }
+
+        .chart-container { display: flex; gap: 20px; margin: 20px 0; flex-wrap: wrap; justify-content: center; }
+        .chart-box { flex: 1; min-width: 300px; max-width: 400px; max-height: 300px; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background-color: #f8f9fa; }
+        .center-text { text-align: center; }
+
+        .delete-btn { background: #dc3545; padding: 5px 10px; font-size: 0.9em; border: none; border-radius: 4px; color: white; cursor: pointer;}
+        .delete-btn:hover { background: #c82333; }
+
+        .ignored-row { color: #868e96; font-style: italic; background-color: #fdfdfd; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🎓 ECTS Notenrechner Pro</h1>
+
+    <div class="profile-section">
+        <h3>Stammdaten für PDF-Export</h3>
+        <div class="profile-group">
+            <label for="studentName">Vollständiger Name</label>
+            <input type="text" id="studentName" placeholder="Max Mustermann">
+        </div>
+        <div class="profile-group">
+            <label for="studentId">Matrikelnummer</label>
+            <input type="text" id="studentId" placeholder="1234567">
+        </div>
+        <div class="profile-group">
+            <label for="studentUni">Universität / Hochschule</label>
+            <input type="text" id="studentUni" placeholder="Muster-Universität">
+        </div>
+        <div class="profile-group" style="min-width: 130px; justify-content: center; padding-top: 15px;">
+            <label class="form-group-checkbox">
+                <input type="checkbox" id="isDualStudy"> Duales Studium?
+            </label>
+        </div>
+        <div class="profile-group" id="partnerGroup" style="display: none;">
+            <label for="partnerName">Praxispartner / Unternehmen</label>
+            <input type="text" id="partnerName" placeholder="Muster GmbH">
+        </div>
+    </div>
+
+    <div class="stats">
+        <div>Aktueller Schnitt (gewichtet): <br><span id="avgDisplay">0.00</span></div>
+        <div>Gesamt ECTS: <br><span id="ectsDisplay">0</span></div>
+        <div class="target-input-container">
+            <span>ECTS Ziel:</span>
+            <input type="number" id="targetEctsInput" min="1" step="1" value="180">
+        </div>
+    </div>
+
+    <h3 style="margin-bottom: 5px; color: #495057; font-size: 1.1em;">Studienfortschritt</h3>
+    <div class="progress-container">
+        <div id="progressBar" class="progress-bar">0%</div>
+    </div>
+
+    <div class="chart-container">
+        <div class="chart-box">
+            <canvas id="ectsChart"></canvas>
+        </div>
+    </div>
+
+    <h2>Neues Modul hinzufügen</h2>
+    <form id="gradeForm">
+        <select id="courseSemester" required>
+            <option value="" disabled selected>Semester</option>
+            <option value="1">1. Sem</option>
+            <option value="2">2. Sem</option>
+            <option value="3">3. Sem</option>
+            <option value="4">4. Sem</option>
+            <option value="5">5. Sem</option>
+            <option value="6">6. Sem</option>
+            <option value="7">7. Sem</option>
+            <option value="8">8. Sem</option>
+            <option value="9">9. Sem</option>
+            <option value="10">10. Sem</option>
+        </select>
+
+        <input type="text" id="courseName" placeholder="Modulname (z.B. Mathe 1)" style="flex: 2;" required>
+        <input type="number" id="courseGrade" placeholder="Note (1.0 - 5.0)" step="0.1" min="1.0" max="5.0" style="width: 120px;" required>
+        <input type="number" id="courseEcts" placeholder="ECTS" step="0.5" min="0" style="width: 80px;" required>
+
+        <label class="form-group-checkbox">
+            <input type="checkbox" id="courseCounted" checked> In Gesamtnote gewichten
+        </label>
+
+        <button type="submit">Hinzufügen</button>
+    </form>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 30px;">
+        <h2>Meine Module</h2>
+        <div style="display: flex; gap: 10px;">
+            <button id="exportBtn" style="background: #17a2b8;">Als CSV exportieren</button>
+            <button id="exportPdfBtn" style="background: #28a745;">Als PDF exportieren</button>
+        </div>
+    </div>
+
+    <table>
+        <thead>
+        <tr>
+            <th class="center-text" style="width: 60px;">Sem.</th>
+            <th>Modul</th>
+            <th class="center-text" style="width: 80px;">Note</th>
+            <th class="center-text" style="width: 80px;">ECTS</th>
+            <th class="center-text" style="width: 100px;">Gewertet?</th>
+            <th class="center-text" style="width: 100px;">Aktion</th>
+        </tr>
+        </thead>
+        <tbody id="gradesTableBody">
+        </tbody>
+    </table>
+</div>
+
+<script>
+    let ectsChartInstance = null;
+    let currentTargetEcts = parseInt(localStorage.getItem('ectsTargetValue')) || 180;
+    document.getElementById('targetEctsInput').value = currentTargetEcts;
+
+    // NEU: Zeigt/Versteckt das Praxispartner-Feld basierend auf der Checkbox und speichert Profildaten lokal
+    const isDualCheckbox = document.getElementById('isDualStudy');
+    const partnerGroup = document.getElementById('partnerGroup');
+
+    isDualCheckbox.addEventListener('change', () => {
+        partnerGroup.style.display = isDualCheckbox.checked ? 'flex' : 'none';
+        localStorage.setItem('profile_isDual', isDualCheckbox.checked);
+    });
+
+    // Profilfelder im LocalStorage sichern, damit man sie nicht jedes Mal neu tippen muss
+    const profileFields = ['studentName', 'studentId', 'studentUni', 'partnerName'];
+    profileFields.forEach(id => {
+        const el = document.getElementById(id);
+        el.value = localStorage.getItem(`profile_${id}`) || '';
+        el.addEventListener('input', () => localStorage.setItem(`profile_${id}`, el.value));
+    });
+
+    if(localStorage.getItem('profile_isDual') === 'true') {
+        isDualCheckbox.checked = true;
+        partnerGroup.style.display = 'flex';
+    }
+
+    const updateChart = (grades) => {
+        const canvas = document.getElementById('ectsChart');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const labels = grades.map(g => `Sem ${g.semester}: ${g.name}`);
+        const ectsData = grades.map(g => g.ects);
+
+        if (ectsChartInstance) { ectsChartInstance.destroy(); }
+        if (grades.length === 0) return;
+
+        try {
+            ectsChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'ECTS Verteilung',
+                        data: ectsData,
+                        backgroundColor: [
+                            '#007bff', '#28a745', '#ffc107', '#dc3545', '#343a40',
+                            '#6f42c1', '#e83e8c', '#fd7e14', '#20c997', '#17a2b8'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false }, title: { display: true, text: 'ECTS Verteilung nach Modulen' } }
+                }
+            });
+        } catch (e) { console.error(e); }
+    };
+
+    const loadGrades = async () => {
+        try {
+            const response = await fetch('/api/grades');
+            const data = await response.json();
+
+            document.getElementById('avgDisplay').innerText = data.average.toFixed(2);
+            document.getElementById('ectsDisplay').innerText = data.total_ects;
+
+            const progressPercent = Math.min(Math.round((data.total_ects / currentTargetEcts) * 100), 100);
+            const pBar = document.getElementById('progressBar');
+            if (pBar) {
+                pBar.style.width = `${progressPercent}%`;
+                pBar.innerText = `${progressPercent}% (${data.total_ects} / ${currentTargetEcts} ECTS)`;
+            }
+
+            const tbody = document.getElementById('gradesTableBody');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            data.grades.forEach(grade => {
+                const tr = document.createElement('tr');
+                if (grade.counted === 0) tr.classList.add('ignored-row');
+
+                tr.innerHTML = `
+                    <td class="center-text"><b>${grade.semester}</b></td>
+                    <td>${grade.name}</td>
+                    <td class="center-text">${grade.grade.toFixed(1)}</td>
+                    <td class="center-text">${grade.ects}</td>
+                    <td class="center-text">${grade.counted === 1 ? '✅' : '❌'}</td>
+                    <td class="center-text"><button class="delete-btn" onclick="deleteGrade(${grade.id})">Löschen</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            updateChart(data.grades);
+        } catch (err) { console.error(err); }
+    };
+
+    document.getElementById('targetEctsInput').addEventListener('input', (e) => {
+        const val = parseInt(e.target.value);
+        if (val && val > 0) {
+            currentTargetEcts = val;
+            localStorage.setItem('ectsTargetValue', currentTargetEcts);
+            loadGrades();
+        }
+    });
+
+    document.getElementById('gradeForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const semester = document.getElementById('courseSemester').value;
+        const name = document.getElementById('courseName').value;
+        const grade = document.getElementById('courseGrade').value;
+        const ects = document.getElementById('courseEcts').value;
+        const counted = document.getElementById('courseCounted').checked ? 1 : 0;
+
+        await fetch('/api/grades', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, grade, ects, semester, counted })
+        });
+
+        document.getElementById('courseName').value = '';
+        document.getElementById('courseGrade').value = '';
+        document.getElementById('courseEcts').value = '';
+        document.getElementById('courseCounted').checked = true;
+        loadGrades();
+    });
+
+    const deleteGrade = async (id) => {
+        if(confirm('Modul wirklich aus der Übersicht löschen?')) {
+            await fetch(`/api/grades/${id}`, { method: 'DELETE' });
+            loadGrades();
+        }
+    };
+
+    document.getElementById('exportBtn').addEventListener('click', () => { window.location.href = '/api/grades/export'; });
+
+    // NEU: Sendet die Profildaten beim Klick an das Backend mit
+    document.getElementById('exportPdfBtn').addEventListener('click', async () => {
+        const tbody = document.getElementById('gradesTableBody');
+        if (!tbody || tbody.children.length === 0) {
+            alert("Es gibt noch keine Daten für den PDF-Export!");
+            return;
+        }
+
+        const payload = {
+            name: document.getElementById('studentName').value || 'Nicht angegeben',
+            matrikelnummer: document.getElementById('studentId').value || 'Nicht angegeben',
+            uni: document.getElementById('studentUni').value || 'Nicht angegeben',
+            is_dual: document.getElementById('isDualStudy').checked,
+            praxispartner: document.getElementById('isDualStudy').checked ? (document.getElementById('partnerName').value || 'Nicht angegeben') : ''
+        };
+
+        const response = await fetch('/api/grades/pdf-export', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        const blob = await response.blob();
+        const link = document.createElement('a');
+        link.href = window.URL.createObjectURL(blob);
+        link.download = `Leistungsnachweis_${payload.name.replace(/\s+/g, '_')}.pdf`;
+        link.click();
+    });
+
+    loadGrades();
+</script>
+</body>
+</html>
